@@ -13,6 +13,7 @@ export type BuildId =
   | 'sanLorenzoHearth'
   | 'priestHouse'
   | 'monument'
+  | 'laVentaPyramid'
   | 'kiln'
 
 export type TechId =
@@ -29,7 +30,6 @@ export type MainNodeId =
   | 'settlement'
   | 'sanLorenzo'
   | 'surplus'
-  | 'jaguarArt'
   | 'termination'
   | 'laVenta'
   | 'theater'
@@ -44,8 +44,17 @@ export type SideEventId =
   | 'priestMural'
   | 'mayaWriting'
 
+export type DailyEventId =
+  | 'grainAllocation'
+  | 'potterVisit'
+  | 'riverRepair'
+  | 'stoneAllocation'
+  | 'nightSong'
+  | 'workshopDispute'
+
 export type GuidanceId =
   | 'workerArrangement'
+  | 'favorIntro'
   | 'foodCrisis'
   | 'cornDomesticationReady'
   | 'favorDanger'
@@ -55,15 +64,13 @@ export type GuidanceId =
   | 'settlementMissing'
   | 'sanLorenzoMissing'
   | 'surplusMissing'
-  | 'jaguarManMissing'
-  | 'terminationMissing'
   | 'laVentaMissing'
   | 'jadeCacheMissing'
   | 'firstDateMissing'
   | 'pointsAfterMain'
   | 'lateGame'
 
-export type EventId = 'arrival' | MainNodeId | SideEventId | 'mayaGate' | GuidanceId
+export type EventId = 'arrival' | MainNodeId | SideEventId | DailyEventId | 'mayaGate' | GuidanceId
 
 export type EventKind =
   | 'opening'
@@ -71,6 +78,7 @@ export type EventKind =
   | 'tech'
   | 'build'
   | 'milestone'
+  | 'daily'
   | 'preview'
   | 'gate'
   | 'guidance'
@@ -82,6 +90,7 @@ export type EventTriggerType =
   | 'main'
   | 'tech'
   | 'build'
+  | 'daily'
   | 'preview'
   | 'gate'
   | 'guidance'
@@ -90,9 +99,14 @@ export type MainNodeType = '门槛' | '抉择' | '里程碑'
 
 export type FavorBand = 'safe' | 'warn' | 'danger'
 
-export type StructuralUpgradeId = 'populationChain' | 'agricultureChain' | 'toolChain'
-
-export type ChallengeId = 'highSacrifice' | 'reserveDepth' | 'knowledgeFirst'
+export type ChallengeId =
+  | 'populationChain'
+  | 'agricultureChain'
+  | 'toolChain'
+  | 'reserveDepth'
+  | 'knowledgeFirst'
+  | 'highSacrifice'
+  | 'silentMonth'
 
 export type DisasterId = 'rainWarning' | 'volcanicAsh' | 'flood' | 'plague'
 export type PotteryUse = 'storage' | 'tools'
@@ -169,6 +183,7 @@ export interface BuildingLevels {
   sanLorenzoHearth: number
   priestHouse: number
   monument: number
+  laVentaPyramid: number
   kiln: number
 }
 
@@ -265,8 +280,6 @@ export interface TempEffects {
 export interface GameFlags {
   noFoodShortageStreak: number
   foodShortageStreak: number
-  highESacrificeDone: boolean
-  knowledgeBeforeCalendar: boolean
   carryForeshadowed: boolean
   mayaWritingShown: boolean
   cornDomesticationSpecialized: boolean
@@ -277,6 +290,12 @@ export interface GameFlags {
   laVentaPenalty: boolean
   mayaGateDeferred: boolean
   buildCompletedThisTurn: boolean
+}
+
+export interface ChallengeProgress {
+  reserveStreak: number
+  silenceStreak: number
+  silenceDisasters: number
 }
 
 export interface GameState {
@@ -303,10 +322,8 @@ export interface GameState {
   resolvedEvents: EventId[]
   eventLog: EventLogEntry[]
   turnReports: TurnReport[]
-  structuralUpgrades: StructuralUpgradeId[]
   challenges: ChallengeId[]
-  awardedChallenges: ChallengeId[]
-  challengePointsAwarded: boolean
+  challengeProgress: ChallengeProgress
   flags: GameFlags
   tempEffects: TempEffects
   pendingMonument: boolean
@@ -375,7 +392,6 @@ export interface TurnReport {
   builds: BuildReportEntry[]
   completedBuilds: BuildId[]
   events: EventLogEntry[]
-  structuralUpgrades: CivReportEntry[]
   challenges: CivReportEntry[]
   civilizationDelta: number
   civilizationAfter: number

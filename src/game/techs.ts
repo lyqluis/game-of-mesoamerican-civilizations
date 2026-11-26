@@ -58,7 +58,7 @@ export const TECHS: Record<TechId, TechDefinition> = {
     id: 'calendarSeed',
     name: '历法雏形',
     type: 'rule',
-    cost: 6,
+    cost: 5,
     description: '萨满开始记录天象，把太阳与祭祀周期纳入历法。',
     // requirement: '圣洛伦佐建筑群建成 + 神恩 ≥ 50', // （已按 3.11 启用）
     requirement: '圣洛伦佐建筑群建成 + 神恩 ≥ 50', // TODO?
@@ -69,7 +69,7 @@ export const TECHS: Record<TechId, TechDefinition> = {
     id: 'monumentTransport',
     name: '巨石运输与雕刻',
     type: 'rule',
-    cost: 6,
+    cost: 3,
     description: '组织木橇、河道浮运与玄武岩雕刻，让巨石头像真正立起来。',
     requirement: '巨石头像进度 ≥ 3 或已建成',
     effect:
@@ -109,7 +109,7 @@ export function techRequirementMet(state: GameState, id: TechId): boolean {
 
 export function techRequirementLabel(state: GameState, id: TechId): string {
   if (id === 'calendarSeed') {
-    if (!isSanLorenzoBuilt(state.buildings)) return '需要圣洛伦佐建筑群建成'
+    if (!isSanLorenzoBuilt(state.buildings)) return '需要圣洛伦佐建筑群四段建成'
     if (state.favor < 50) return '需要神恩 ≥ 50'
   }
   if (id === 'jaguarArt' && !state.flags.jaguarSeen) return '需出现过美洲豹事件'

@@ -9,7 +9,7 @@ import {
   monumentMaterialsDiscount,
   monumentToolsDiscount,
 } from '@/game/events'
-import { favorBand } from '@/game/formulas'
+import { favorBand, ritualBand, ritualBandLabel, ritualEfficiency } from '@/game/formulas'
 import type { BuildId, LaborKey, MonumentRoute, TechId } from '@/game/types'
 import AppHeader from '@/components/layout/AppHeader.vue'
 import ResourceBar from '@/components/layout/ResourceBar.vue'
@@ -97,6 +97,11 @@ const eventAlert = computed(
       state.value.flags.mayaGateDeferred),
 )
 const currentBand = computed(() => favorBand(state.value.favor))
+const ritualLabel = computed(() => ritualBandLabel(state.value, state.value.turn))
+const ritualHigh = computed(
+  () => ritualBand(ritualEfficiency(state.value, state.value.turn)) === 'high',
+)
+const ritualChallengePending = computed(() => !state.value.challenges.includes('highSacrifice'))
 const pendingEventCount = computed(
   () => state.value.pendingEvents.filter((event) => event.kind !== 'guidance').length,
 )
@@ -196,6 +201,9 @@ function closeMenu() {
             :disabled="!planning"
             :risk="preview.favorBand"
             :trend="preview.favorTrend"
+            :ritual-label="ritualLabel"
+            :ritual-high="ritualHigh"
+            :ritual-challenge-pending="ritualChallengePending"
             @change="store.setSacrificeRatio"
           />
           <PredictionPanel :preview="preview" />

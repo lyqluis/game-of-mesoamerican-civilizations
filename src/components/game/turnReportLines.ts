@@ -124,17 +124,10 @@ export function buildTurnReportLines(report: TurnReport): ReportLine[] {
     })
   }
 
-  if (report.structuralUpgrades.length) {
-    section('structural', '结构升级')
-    report.structuralUpgrades.forEach((entry, index) => {
-      row(`structural-${index}`, entry.label, `+${entry.points}`, 'up')
-    })
-  }
-
   if (report.challenges.length) {
     section('challenges', '挑战目标')
     report.challenges.forEach((entry, index) => {
-      row(`challenge-${index}`, entry.label, entry.detail ?? '', 'muted')
+      row(`challenge-${index}`, entry.label, `+${entry.points} 文明点`, 'up')
     })
   }
 

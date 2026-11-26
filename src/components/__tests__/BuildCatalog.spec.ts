@@ -44,6 +44,7 @@ describe('BuildCatalog', () => {
       '台地平整与祭坛台基',
       '排水沟与铺石广场',
       '火塘与第一块石碑',
+      '第一尊巨石头像',
     ])
 
     const standaloneTitles = wrapper
@@ -53,6 +54,31 @@ describe('BuildCatalog', () => {
     expect(standaloneTitles).not.toContain('台地平整与祭坛台基')
     expect(standaloneTitles).not.toContain('排水沟与铺石广场')
     expect(standaloneTitles).not.toContain('火塘与第一块石碑')
+    expect(standaloneTitles).not.toContain('第一尊巨石头像')
+  })
+
+  it('shows the altar active after the third stage while the project is still open', () => {
+    const state = createInitialState()
+    const wrapper = mount(BuildCatalog, {
+      props: {
+        buildings: {
+          ...state.buildings,
+          sanLorenzoTerrace: 1,
+          sanLorenzoDrainage: 1,
+          sanLorenzoHearth: 1,
+        },
+        resources: state.resources,
+        potteryUse: state.potteryUse,
+        queue: [],
+        disabled: false,
+        showKiln: false,
+        check: () => ({ ok: true, reason: '' }),
+      },
+    })
+
+    expect(wrapper.find('.project').text()).toContain('3 / 4 · 祭坛 I 已生效')
+    expect(wrapper.find('.project').text()).toContain('第三段完成')
+    expect(wrapper.find('.project').text()).toContain('第一尊巨石头像')
   })
 
   it('renders build entries in BUILDINGS definition order', () => {
@@ -76,7 +102,7 @@ describe('BuildCatalog', () => {
       '萨满屋 I',
       '陶窑',
       '圣洛伦佐建筑群',
-      '第一尊巨石头像',
+      '拉文塔大金字塔',
     ])
   })
 

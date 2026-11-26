@@ -9,6 +9,9 @@ function mountControl(
     disabled: boolean
     risk: FavorBand
     trend: FavorTrend
+    ritualLabel: string
+    ritualHigh: boolean
+    ritualChallengePending: boolean
   }> = {},
 ) {
   return mount(SacrificeControl, {
@@ -17,6 +20,9 @@ function mountControl(
       disabled: false,
       risk: 'safe',
       trend: 'flat',
+      ritualLabel: '平期',
+      ritualHigh: false,
+      ritualChallengePending: true,
       ...overrides,
     },
   })
@@ -79,5 +85,20 @@ describe('SacrificeControl', () => {
     expect(input.attributes('max')).toBe('100')
     expect(wrapper.text()).toContain('献祭供奉 100%')
     expect(wrapper.text()).toContain('趋势 回升')
+  })
+
+  it('hints the ritual peak and the sacrifice challenge', () => {
+    const wrapper = mountControl({ ritualHigh: true, ritualLabel: '吉期' })
+    expect(wrapper.text()).toContain('吉期')
+    expect(wrapper.text()).toContain('吉期之祭')
+  })
+
+  it('hides the ritual hint once the challenge is done', () => {
+    const wrapper = mountControl({
+      ritualHigh: true,
+      ritualLabel: '吉期',
+      ritualChallengePending: false,
+    })
+    expect(wrapper.text()).not.toContain('吉期之祭')
   })
 })

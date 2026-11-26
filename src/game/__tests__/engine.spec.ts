@@ -18,9 +18,9 @@ import {
   settleTurn,
   startBuild,
 } from '../engine'
-import { BUILDINGS, isSanLorenzoBuilt } from '../buildings'
+import { BUILDINGS, isSanLorenzoBuilt, isSanLorenzoCoreBuilt } from '../buildings'
 import { CIVILIZATION_TARGET } from '../constants'
-import { computeProduction, resourceCaps } from '../formulas'
+import { computeProduction, favorCap, resourceCaps } from '../formulas'
 import { createInitialState } from '../initialState'
 
 function labor(partial: Partial<Labor>): Labor {
@@ -43,6 +43,7 @@ function completeSanLorenzo(state: GameState): GameState {
       sanLorenzoTerrace: 1,
       sanLorenzoDrainage: 1,
       sanLorenzoHearth: 1,
+      monument: 1,
     },
   }
 }
@@ -53,7 +54,6 @@ const completedMainChain: MainNodeId[] = [
   'settlement',
   'sanLorenzo',
   'surplus',
-  'jaguarArt',
   'termination',
   'laVenta',
   'theater',
@@ -85,8 +85,12 @@ function quietRng(): () => number {
   return () => (index++ === 0 ? 0.7 : 0)
 }
 
+function noDailyRng(): number {
+  return 1
+}
+
 function settleQuiet(state: GameState) {
-  return settleTurn(clearEvents(quietState(state)), quietRng())
+  return settleTurn(clearEvents(quietState(state)), quietRng(), noDailyRng)
 }
 
 describe('build queue', () => {
@@ -175,28 +179,46 @@ describe('build queue', () => {
     expect(canStartBuild(settled, 'sanLorenzoTerrace').ok).toBe(true)
   })
 
-  it('blocks the monument until the corresponding task prerequisites are met', () => {
+  it('blocks the monument until the San Lorenzo core is complete', () => {
     const state = createInitialState()
     state.resources = { corn: 50, materials: 40, tools: 10, knowledge: 40 }
+    state.mainChain = {
+      ...state.mainChain,
+      completed: ['settlement'],
+    }
+
+    expect(canStartBuild(state, 'monument').ok).toBe(false)
+    expect(canStartBuild(state, 'monument').reason).toContain('火塘与第一块石碑')
+
+    const withHearth = {
+      ...state,
+      buildings: { ...state.buildings, sanLorenzoHearth: 1 },
+    }
+    expect(canStartBuild(withHearth, 'monument').ok).toBe(true)
+  })
+
+  it('gates the La Venta pyramid behind the termination node', () => {
+    const state = createInitialState()
+    state.resources = { corn: 8, materials: 16, tools: 4, knowledge: 5 }
     state.mainChain = {
       ...state.mainChain,
       completed: ['settlement', 'sanLorenzo'],
     }
 
-    expect(canStartBuild(state, 'monument').ok).toBe(false)
-    expect(canStartBuild(state, 'monument').reason).toContain('林中之眼')
+    expect(canStartBuild(state, 'laVentaPyramid').ok).toBe(false)
+    expect(canStartBuild(state, 'laVentaPyramid').reason).toContain('砸碎与埋葬')
 
-    const withJaguarArt = {
+    const ready = {
       ...state,
       mainChain: {
         ...state.mainChain,
-        completed: [...state.mainChain.completed, 'jaguarArt' as const],
+        completed: [...state.mainChain.completed, 'termination'] as MainNodeId[],
       },
     }
-    expect(canStartBuild(withJaguarArt, 'monument').ok).toBe(true)
+    expect(canStartBuild(ready, 'laVentaPyramid').ok).toBe(true)
   })
 
-  it('activates the altar when the final San Lorenzo stage completes', () => {
+  it('activates the altar when the third San Lorenzo stage completes', () => {
     const state = clearEvents({
       ...createInitialState(),
       turn: 4,
@@ -218,7 +240,37 @@ describe('build queue', () => {
     })
     const { state: next } = settleTurn(state, () => 0.99)
     expect(next.buildings.sanLorenzoHearth).toBe(1)
-    expect(isSanLorenzoBuilt(next.buildings)).toBe(true)
+    expect(isSanLorenzoCoreBuilt(next.buildings)).toBe(true)
+    expect(isSanLorenzoBuilt(next.buildings)).toBe(false)
+    expect(favorCap(next)).toBe(105)
+  })
+
+  it('waits for the monument route before scheduling node3', () => {
+    const state = clearEvents({
+      ...createInitialState(),
+      turn: 5,
+      buildings: {
+        ...createInitialState().buildings,
+        sanLorenzoTerrace: 1,
+        sanLorenzoDrainage: 1,
+        sanLorenzoHearth: 1,
+      },
+      labor: labor({ build: 2 }),
+      queue: [{ uid: 'monument', id: 'monument', level: 1, progress: 5, work: 5 }],
+      mainChain: { ...createInitialState().mainChain, step: 1, completed: ['settlement'] },
+    })
+    const { state: next } = settleQuiet(state)
+    expect(next.buildings.monument).toBe(1)
+    expect(next.pendingMonument).toBe(true)
+    expect(next.currentEvent?.id).not.toBe('sanLorenzo')
+    expect(next.pendingEvents.some((event) => event.id === 'sanLorenzo')).toBe(false)
+
+    const routed = {
+      ...chooseMonument(next, 'ruler'),
+      currentEvent: null,
+      pendingEvents: [],
+    }
+    expect(queueScheduledEvents(routed).currentEvent?.id).toBe('sanLorenzo')
   })
 
   it('cancels a queued build and refunds its full paid cost', () => {
@@ -309,9 +361,13 @@ describe('build queue', () => {
   it('applies monument material and tool discounts', () => {
     const state = createInitialState()
     state.techs = ['rubber', 'monumentTransport']
-    state.mainChain.completed = ['sanLorenzo', 'jaguarArt']
-    state.resources = { corn: 8, materials: 9, tools: 3, knowledge: 5 }
+    state.mainChain.completed = ['settlement']
+    state.buildings.sanLorenzoHearth = 1
+    state.resources = { corn: 8, materials: 10, tools: 3, knowledge: 5 }
     expect(canStartBuild(state, 'monument').ok).toBe(true)
+    state.resources.materials = 9
+    expect(canStartBuild(state, 'monument').ok).toBe(false)
+    state.resources.materials = 10
     state.resources.tools = 2
     expect(canStartBuild(state, 'monument').ok).toBe(false)
   })
@@ -345,6 +401,7 @@ describe('tech track', () => {
     expect(canBuyTech(state, 'jaguarArt').ok).toBe(false)
     state.flags.jaguarSeen = true
     expect(canBuyTech(state, 'jaguarArt').ok).toBe(true)
+    state.buildings.monument = 0
     expect(canBuyTech(state, 'monumentTransport').ok).toBe(false)
     state.queue = [{ uid: 'monument', id: 'monument', level: 1, progress: 3, work: 0 }]
     expect(canBuyTech(state, 'monumentTransport').ok).toBe(true)
@@ -386,14 +443,16 @@ describe('tech track', () => {
     expect(built.resources.tools).toBe(3)
   })
 
-  it('records the knowledge-first challenge before buying calendarSeed', () => {
+  it('awards the prophet challenge before buying calendarSeed', () => {
     let state = createInitialState()
     state.resources.knowledge = 40
-    state.knowledgeEarned = 10
+    state.knowledgeEarned = 12
     state = completeSanLorenzo(state)
     state.favor = 60
+    const before = state.civilization
     state = buyTech(state, 'calendarSeed')
     expect(state.challenges).toContain('knowledgeFirst')
+    expect(state.civilization).toBe(before + 2)
   })
 })
 
@@ -580,7 +639,7 @@ describe('events', () => {
     expect(state.resources.tools).toBe(1)
   })
 
-  it('refunds a built monument and discounts a future one after node3', () => {
+  it('refunds the monument at node3 without discounting a future one', () => {
     let state = createInitialState()
     state = completeSanLorenzo({
       ...state,
@@ -595,27 +654,27 @@ describe('events', () => {
 
     const future: GameState = {
       ...createInitialState(),
-      mainChain: { ...state.mainChain, completed: ['settlement', 'sanLorenzo', 'jaguarArt'] },
+      mainChain: { ...state.mainChain, completed: ['settlement', 'sanLorenzo'] },
+      buildings: { ...state.buildings, monument: 0 },
       resources: { corn: 10, materials: 20, tools: 5, knowledge: 5 },
     }
     expect(canStartBuild(future, 'monument').ok).toBe(true)
     const built = startBuild(future, 'monument')
-    expect(built.resources).toEqual({ corn: 2, materials: 5, tools: 1, knowledge: 0 })
+    expect(built.resources).toEqual({ corn: 2, materials: 4, tools: 1, knowledge: 0 })
   })
 
-  it('applies node4 B as a node5A repair discount', () => {
+  it('applies node4 A with its fixed repair cost', () => {
     let state = createInitialState()
     state = {
       ...state,
       favor: 40,
       currentEvent: { id: 'termination', kind: 'main', trigger: '测试' },
-      resources: { corn: 5, materials: 2, tools: 2, knowledge: 0 },
+      resources: { corn: 5, materials: 4, tools: 2, knowledge: 0 },
       buildings: { ...state.buildings, monument: 1 },
       mainChain: {
         ...state.mainChain,
-        step: 4,
-        completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt'],
-        choices: { jaguarArt: 'B' },
+        step: 3,
+        completed: ['settlement', 'sanLorenzo', 'surplus'],
       },
     }
     state = chooseEvent(state, 0)
@@ -631,12 +690,11 @@ describe('events', () => {
       ...state,
       favor: 50,
       currentEvent: { id: 'laVenta', kind: 'milestone', trigger: '测试' },
-      resources: { corn: 3, materials: 3, tools: 1, knowledge: 0 },
+      resources: { corn: 3, materials: 4, tools: 1, knowledge: 0 },
       mainChain: {
         ...state.mainChain,
-        step: 5,
-        completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt', 'termination'],
-        choices: { jaguarArt: 'C' },
+        step: 4,
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination'],
       },
     }
     state = chooseEvent(state, 0)
@@ -658,7 +716,7 @@ describe('events', () => {
       mainChain: {
         ...state.mainChain,
         step: 5,
-        completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt', 'termination'],
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination'],
       },
     }
     state = chooseEvent(state, 0)
@@ -676,7 +734,7 @@ describe('events', () => {
       mainChain: {
         ...state.mainChain,
         step: 6,
-        completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt', 'termination', 'laVenta'],
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination', 'laVenta'],
       },
     }
     state = chooseEvent(state, 0)
@@ -695,7 +753,7 @@ describe('events', () => {
       mainChain: {
         ...base.mainChain,
         step: 5,
-        completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt', 'termination'],
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination'],
       },
       resources: { corn: 0, materials: 0, tools: 0, knowledge: 0 },
     }
@@ -706,7 +764,7 @@ describe('events', () => {
     expect(next.mainChain.completedAtTurn).toBeNull()
   })
 
-  it('ends the chain and awards reserve depth at firstDate', () => {
+  it('ends the chain and records completion resources at firstDate', () => {
     const base = createInitialState()
     const state: GameState = {
       ...base,
@@ -716,25 +774,15 @@ describe('events', () => {
       mainChain: {
         ...base.mainChain,
         step: 7,
-        completed: [
-          'settlement',
-          'sanLorenzo',
-          'surplus',
-          'jaguarArt',
-          'termination',
-          'laVenta',
-          'theater',
-        ],
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination', 'laVenta', 'theater'],
       },
       resources: { corn: 20, materials: 15, tools: 2, knowledge: 0 },
     }
     const next = chooseEvent(state, 2)
-    expect(next.civilization).toBe(4)
+    expect(next.civilization).toBe(2)
     expect(next.mainChain.completed).toContain('firstDate')
     expect(next.mainChain.completedAtTurn).toBe(15)
     expect(next.mainChain.completionResources).toEqual({ corn: 20, materials: 15 })
-    expect(next.challenges).toContain('reserveDepth')
-    expect(next.challengePointsAwarded).toBe(true)
   })
 
   it('applies laVenta choice C penalty only when entering Maya', () => {
@@ -748,7 +796,7 @@ describe('events', () => {
       mainChain: {
         ...state.mainChain,
         step: 5,
-        completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt', 'termination'],
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination'],
       },
       disastersFaced: 1,
       resources: { corn: 0, materials: 0, tools: 0, knowledge: 0 },
@@ -786,7 +834,7 @@ describe('preview', () => {
     expect(preview.foodNet).toBeCloseTo(2.24, 2)
     expect(preview.materialsNet).toBeCloseTo(1.744, 3)
     expect(preview.toolsNet).toBeCloseTo(0, 3)
-    expect(preview.ritualForecast).toHaveLength(2)
+    expect(preview.ritualForecast).toHaveLength(3)
     expect(preview.favorTrend).toBe('down')
     expect(preview.favorBand).toBe('safe')
   })
@@ -801,7 +849,7 @@ describe('event scheduling', () => {
     state.mainChain = {
       ...state.mainChain,
       step: 4,
-      completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt'],
+      completed: ['settlement', 'sanLorenzo', 'surplus'],
     }
     const next = chooseEvent(state, 2)
     expect(next.favor).toBe(45)
@@ -847,6 +895,7 @@ describe('event scheduling', () => {
         sanLorenzoTerrace: 1,
         sanLorenzoDrainage: 1,
         sanLorenzoHearth: 1,
+        monument: 1,
       },
       resources: { ...state.resources, corn: 25, knowledge: 8 },
       flags: { ...state.flags, noFoodShortageStreak: 2 },
@@ -854,7 +903,7 @@ describe('event scheduling', () => {
     }
     const next = queueScheduledEvents(ready)
     expect(next.currentEvent?.id).toBe('surplus')
-    expect(next.pendingEvents.map((event) => event.id)).toEqual(['sanLorenzo', 'jaguarArt'])
+    expect(next.pendingEvents.map((event) => event.id)).toEqual(['sanLorenzo'])
   })
 
   it('does not schedule a main node before its prerequisite', () => {
@@ -884,14 +933,26 @@ describe('event scheduling', () => {
       mainChain: {
         ...state.mainChain,
         step: 3,
-        completed: ['settlement', 'jaguarArt', 'termination'],
+        completed: ['settlement', 'termination'],
       },
     }
     const blocked = queueScheduledEvents(base)
     expect(blocked.pendingEvents.some((event) => event.id === 'laVenta')).toBe(false)
 
+    const withoutPyramid = queueScheduledEvents({
+      ...base,
+      mainChain: {
+        ...base.mainChain,
+        step: 4,
+        completed: [...base.mainChain.completed, 'sanLorenzo'],
+      },
+    })
+    expect(withoutPyramid.pendingEvents.some((event) => event.id === 'laVenta')).toBe(false)
+    expect(withoutPyramid.currentEvent?.id).not.toBe('laVenta')
+
     const unlocked = queueScheduledEvents({
       ...base,
+      buildings: { ...base.buildings, laVentaPyramid: 1 },
       mainChain: {
         ...base.mainChain,
         step: 4,
@@ -911,15 +972,7 @@ describe('event scheduling', () => {
       mainChain: {
         ...state.mainChain,
         step: 7,
-        completed: [
-          'settlement',
-          'sanLorenzo',
-          'surplus',
-          'jaguarArt',
-          'termination',
-          'laVenta',
-          'theater',
-        ],
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination', 'laVenta', 'theater'],
       },
     }
     expect(queueScheduledEvents(ready).currentEvent).toBeNull()
@@ -991,21 +1044,20 @@ describe('event scheduling', () => {
   })
 })
 
-describe('structural upgrades and challenges', () => {
-  it('awards the population chain once', () => {
+describe('challenge targets', () => {
+  it('awards the population chain immediately', () => {
     const state = createInitialState()
     const { state: next, report } = settleQuiet({
       ...state,
       population: 12,
       buildings: { ...state.buildings, housing: 1 },
     })
-    expect(report.structuralUpgrades.some((entry) => entry.label === '人口链打通')).toBe(true)
-    expect(next.structuralUpgrades).toContain('populationChain')
+    expect(report.challenges.some((entry) => entry.label === '人口链打通')).toBe(true)
+    expect(next.challenges).toContain('populationChain')
     expect(next.civilization).toBeGreaterThanOrEqual(3)
-    expect(report.notes.some((note) => note.startsWith('结构升级'))).toBe(false)
   })
 
-  it('tracks the high-E sacrifice challenge when an omen has occurred', () => {
+  it('awards the high-ritual sacrifice when an omen has occurred', () => {
     const state = createInitialState()
     const { state: next, report } = settleQuiet({
       ...state,
@@ -1015,10 +1067,11 @@ describe('structural upgrades and challenges', () => {
       sacrificeRatio: 0.5,
     })
     expect(next.challenges).toContain('highSacrifice')
-    expect(report.notes).toContain('完成高 E 献祭挑战，将在主线完成时结算。')
+    expect(report.challenges.some((entry) => entry.label === '吉期之祭')).toBe(true)
+    expect(report.notes).toContain('挑战目标达成：吉期之祭 +2 文明点')
   })
 
-  it('tracks high-E sacrifice at low favor when an omen is present', () => {
+  it('awards the high-ritual sacrifice at low favor when an omen is present', () => {
     const state = createInitialState()
     const { state: next } = settleTurn(
       clearEvents({
@@ -1033,6 +1086,67 @@ describe('structural upgrades and challenges', () => {
     expect(next.challenges).toContain('highSacrifice')
   })
 
+  it('does not award the high-ritual sacrifice outside a ritual peak', () => {
+    const state = createInitialState()
+    const { state: next } = settleQuiet({
+      ...state,
+      turn: 5,
+      favor: 60,
+      omenCount: 1,
+      sacrificeRatio: 0.5,
+    })
+    expect(next.challenges).not.toContain('highSacrifice')
+  })
+
+  it('requires two consecutive turns of reserves for the storehouse challenge', () => {
+    const state = createInitialState()
+    const first = settleQuiet({
+      ...state,
+      resources: { corn: 20, materials: 15, tools: 2, knowledge: 0 },
+    })
+    expect(first.state.challenges).not.toContain('reserveDepth')
+    const second = settleQuiet({
+      ...first.state,
+      resources: { corn: 20, materials: 15, tools: 2, knowledge: 0 },
+    })
+    expect(second.state.challenges).toContain('reserveDepth')
+    expect(second.report.challenges.some((entry) => entry.label === '丰仓')).toBe(true)
+  })
+
+  it('awards the prophet challenge once knowledge reaches twelve', () => {
+    const state = createInitialState()
+    const { state: next, report } = settleQuiet({
+      ...state,
+      knowledgeEarned: 12,
+    })
+    expect(next.challenges).toContain('knowledgeFirst')
+    expect(report.challenges.some((entry) => entry.label === '先知')).toBe(true)
+  })
+
+  it('awards the silent month challenge after three turns without sacrifice', () => {
+    const state = createInitialState()
+    let next = state
+    for (let index = 0; index < 3; index += 1) {
+      next = settleQuiet({
+        ...next,
+        sacrificeRatio: 0,
+        favor: 60,
+      }).state
+    }
+    expect(next.challenges).toContain('silentMonth')
+  })
+
+  it('breaks the silent streak when a sacrifice is made', () => {
+    const state = createInitialState()
+    let next = state
+    for (let index = 0; index < 2; index += 1) {
+      next = settleQuiet({ ...next, sacrificeRatio: 0, favor: 60 }).state
+    }
+    next = settleQuiet({ ...next, sacrificeRatio: 0.5, favor: 60 }).state
+    expect(next.challengeProgress.silenceStreak).toBe(0)
+    expect(next.challenges).not.toContain('silentMonth')
+  })
+
   it('does not award challenge points at laVenta completion', () => {
     let state = createInitialState()
     state = {
@@ -1044,14 +1158,13 @@ describe('structural upgrades and challenges', () => {
       mainChain: {
         ...state.mainChain,
         step: 5,
-        completed: ['settlement', 'sanLorenzo', 'surplus', 'jaguarArt', 'termination'],
+        completed: ['settlement', 'sanLorenzo', 'surplus', 'termination'],
       },
       resources: { corn: 20, materials: 15, tools: 2, knowledge: 0 },
     }
     state = chooseEvent(state, 1)
     expect(state.civilization).toBe(10)
     expect(state.challenges).not.toContain('reserveDepth')
-    expect(state.challengePointsAwarded).toBe(false)
   })
 })
 

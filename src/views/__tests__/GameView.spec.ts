@@ -6,7 +6,7 @@ import { eventDefinition } from '@/game/events'
 import { useGameStore } from '@/stores/game'
 
 function acknowledgeGuidance(store: ReturnType<typeof useGameStore>) {
-  while (store.currentEvent?.kind === 'guidance') {
+  while (store.currentEvent?.kind === 'guidance' || store.currentEvent?.kind === 'daily') {
     store.pickEvent(0)
   }
 }
@@ -60,6 +60,10 @@ describe('GameView', () => {
     await wrapper.vm.$nextTick()
 
     expect(wrapper.text()).toContain('回合结算')
+    while (store.currentEvent?.kind === 'daily') {
+      store.pickEvent(0)
+    }
+    await wrapper.vm.$nextTick()
     const guidance = store.currentEvent
     expect(guidance?.kind).toBe('guidance')
     store.dismissReport()

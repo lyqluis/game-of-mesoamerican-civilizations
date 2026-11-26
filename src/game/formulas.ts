@@ -1,11 +1,13 @@
-import { BUILDINGS, isSanLorenzoBuilt } from './buildings'
+import { BUILDINGS, isSanLorenzoCoreBuilt } from './buildings'
 import {
   ALTAR_FAVOR_CAP_BONUS,
   BASE_FAVOR_CAP,
   BASE_RESOURCE_CAPS,
   FAVOR_BANDS,
+  HIGH_RITUAL_THRESHOLD,
   KILN_SOFT_CAP,
   MONUMENTS,
+  TOTAL_TURNS,
 } from './constants'
 import type {
   FavorBand,
@@ -66,7 +68,7 @@ export function resourceCaps(state: GameState): Record<ResourceKey, number> {
 
 export function favorCap(state: GameState): number {
   const altarActive =
-    isSanLorenzoBuilt(state.buildings) && state.tempEffects.altarDisabledTurns <= 0
+    isSanLorenzoCoreBuilt(state.buildings) && state.tempEffects.altarDisabledTurns <= 0
   return BASE_FAVOR_CAP + (altarActive ? ALTAR_FAVOR_CAP_BONUS : 0)
 }
 
@@ -114,22 +116,54 @@ export function ritualEfficiency(state: GameState, turn = state.turn): number {
   const temporaryBonus = temporary && temporary.turnsLeft > 0 ? temporary.amount : 0
   return (
     ritualBaseEfficiency(turn) +
-    (isSanLorenzoBuilt(state.buildings) && state.tempEffects.altarDisabledTurns <= 0 ? 0.05 : 0) +
+    (isSanLorenzoCoreBuilt(state.buildings) && state.tempEffects.altarDisabledTurns <= 0
+      ? 0.05
+      : 0) +
     temporaryBonus
   )
 }
 
 export function ritualForecast(state: GameState) {
   const temporary = state.tempEffects.ritualEfficiency
-  return Array.from({ length: 2 }, (_, index) => {
+  return Array.from({ length: 3 }, (_, index) => {
     const turn = state.turn + index
     const temporaryBonus = temporary && temporary.turnsLeft > index ? temporary.amount : 0
     const efficiency =
       ritualBaseEfficiency(turn) +
-      (isSanLorenzoBuilt(state.buildings) && state.tempEffects.altarDisabledTurns <= 0 ? 0.05 : 0) +
+      (isSanLorenzoCoreBuilt(state.buildings) && state.tempEffects.altarDisabledTurns <= 0
+        ? 0.05
+        : 0) +
       temporaryBonus
     return { turn, efficiency: round1(efficiency) }
   })
+}
+
+export type RitualBand = 'high' | 'normal' | 'low'
+
+export const RITUAL_BAND_LABELS: Record<RitualBand, string> = {
+  high: '吉期',
+  normal: '平期',
+  low: '衰期',
+}
+
+export function ritualBand(efficiency: number): RitualBand {
+  if (efficiency >= HIGH_RITUAL_THRESHOLD) return 'high'
+  if (efficiency >= 1) return 'normal'
+  return 'low'
+}
+
+export function ritualBandLabel(state: GameState, turn = state.turn): string {
+  return RITUAL_BAND_LABELS[ritualBand(ritualEfficiency(state, turn))]
+}
+
+/** 下一个吉期回合（只算历法基线与祭坛，不计临时效果）。 */
+export function nextRitualPeak(state: GameState, fromTurn = state.turn): number | null {
+  const altar =
+    isSanLorenzoCoreBuilt(state.buildings) && state.tempEffects.altarDisabledTurns <= 0 ? 0.05 : 0
+  for (let turn = fromTurn + 1; turn <= TOTAL_TURNS; turn += 1) {
+    if (ritualBaseEfficiency(turn) + altar >= HIGH_RITUAL_THRESHOLD) return turn
+  }
+  return null
 }
 
 export function favorBand(favor: number): FavorBand {
@@ -332,7 +366,7 @@ export function computeSacrifice(state: GameState, production: ProductionResult)
 
 export function computeFavorDelta(state: GameState, sacrifice: SacrificeResult): number {
   const altarBonus =
-    isSanLorenzoBuilt(state.buildings) &&
+    isSanLorenzoCoreBuilt(state.buildings) &&
     state.tempEffects.altarDisabledTurns <= 0 &&
     sacrifice.value > 0
       ? 1

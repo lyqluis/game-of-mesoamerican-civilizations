@@ -39,7 +39,9 @@ function logChoice(
     ...state,
     currentEvent: null,
     resolvedEvents:
-      (options.resolved ?? true) && !state.resolvedEvents.includes(eventId)
+      (options.resolved ?? true) &&
+      !definition.repeatable &&
+      !state.resolvedEvents.includes(eventId)
         ? [...state.resolvedEvents, eventId]
         : state.resolvedEvents,
     eventLog: entry ? [...state.eventLog, entry] : state.eventLog,

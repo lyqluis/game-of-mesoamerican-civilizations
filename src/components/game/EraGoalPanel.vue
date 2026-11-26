@@ -7,9 +7,16 @@ import {
   isSanLorenzoBuilt,
   sanLorenzoStagesBuilt,
 } from '@/game/buildings'
+import { challengeStatus } from '@/game/challenges'
 import { CIVILIZATION_TARGET, FAVOR_BANDS, TOTAL_TURNS } from '@/game/constants'
 import { MAIN_NODES, availableMainNodes } from '@/game/events'
-import { favorBand, favorTrend } from '@/game/formulas'
+import {
+  computeProduction,
+  favorBand,
+  favorTrend,
+  nextRitualPeak,
+  ritualBandLabel,
+} from '@/game/formulas'
 import { TECHS } from '@/game/techs'
 import type { GameState } from '@/game/types'
 
@@ -50,6 +57,12 @@ const trendLabel = computed(() => {
   const trend = favorTrend(props.state)
   return trend === 'up' ? '回升' : trend === 'down' ? '下滑' : '平稳'
 })
+const ritualLabel = computed(() => ritualBandLabel(props.state, props.state.turn))
+const nextRitualLabel = computed(() => {
+  const upcoming = nextRitualPeak(props.state)
+  return upcoming ? `下一吉期第 ${upcoming} 回合` : '本时代无更多吉期'
+})
+const challengeList = computed(() => challengeStatus(props.state, computeProduction(props.state)))
 const remainingPoints = computed(() =>
   Math.max(0, CIVILIZATION_TARGET - Math.round(props.state.civilization)),
 )
@@ -117,6 +130,27 @@ const calendarHint = computed(() => {
       <span>神恩</span>
       <strong>{{ bandLabel }} · {{ trendLabel }}</strong>
     </div>
+    <div class="line">
+      <span>祭期</span>
+      <strong>{{ ritualLabel }} · {{ nextRitualLabel }}</strong>
+    </div>
+    <div class="challenges">
+      <p class="tiny muted challenge-title">挑战目标（达成即结算）</p>
+      <div
+        v-for="challenge in challengeList"
+        :key="challenge.id"
+        class="challenge"
+        :class="{ done: challenge.done }"
+      >
+        <span class="challenge-name tiny">
+          <template v-if="challenge.done">✓</template>
+          <template v-else>·</template>
+          {{ challenge.name }}
+        </span>
+        <span class="tiny muted">{{ challenge.progress }}</span>
+        <strong class="tiny">+{{ challenge.points }}</strong>
+      </div>
+    </div>
     <div v-if="quality !== null" class="line">
       <span>圣山升起完成质量</span>
       <strong>{{ quality }}%</strong>
@@ -172,6 +206,47 @@ const calendarHint = computed(() => {
 .pending-text {
   color: var(--clay);
   margin: 6px 0 0;
+}
+
+.challenges {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(15, 76, 76, 0.12);
+}
+
+.challenge-title {
+  margin: 0 0 4px;
+}
+
+.challenge {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 11px;
+}
+
+.challenge-name {
+  flex: 0 0 auto;
+  color: var(--ink);
+}
+
+.challenge .tiny.muted {
+  flex: 1 1 auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.challenge strong {
+  flex: 0 0 auto;
+  color: var(--jade-700);
+}
+
+.challenge.done .challenge-name,
+.challenge.done strong {
+  color: var(--ink-soft);
+  text-decoration: line-through;
 }
 
 .card p {

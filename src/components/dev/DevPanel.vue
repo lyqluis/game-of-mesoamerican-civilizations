@@ -55,8 +55,6 @@ const FLAG_NUMBER_LABELS: Record<DevFlagNumberKey, string> = {
 }
 
 const FLAG_LABELS: Record<DevBooleanFlagKey, string> = {
-  highESacrificeDone: '高 E 献祭已完成',
-  knowledgeBeforeCalendar: '历法前累计知识',
   carryForeshadowed: '结转预兆已展示',
   mayaWritingShown: '玛雅文字提示已展示',
   cornDomesticationSpecialized: '玉米驯化已专精',

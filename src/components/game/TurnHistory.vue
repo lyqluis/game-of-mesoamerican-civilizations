@@ -33,6 +33,7 @@ const triggerLabels: Record<EventTriggerType, string> = {
   main: '主触发',
   tech: '科技触发',
   build: '建造触发',
+  daily: '日常',
   preview: '预告',
   gate: '时代门槛',
   guidance: '引导',
@@ -252,19 +253,11 @@ function bandLabel(report: TurnReport): string {
               </div>
             </div>
 
-            <div v-if="group.report.structuralUpgrades.length" class="subsection">
-              <h4>结构升级</h4>
-              <div v-for="entry in group.report.structuralUpgrades" :key="entry.label" class="line">
-                <span>{{ entry.label }}</span>
-                <span class="up">+{{ entry.points }} 文明点</span>
-              </div>
-            </div>
-
             <div v-if="group.report.challenges.length" class="subsection">
-              <h4>挑战目标（累计）</h4>
+              <h4>挑战目标</h4>
               <div v-for="entry in group.report.challenges" :key="entry.label" class="line">
                 <span>{{ entry.label }}</span>
-                <span class="muted">{{ entry.detail }}</span>
+                <span class="up">+{{ entry.points }} 文明点</span>
               </div>
             </div>
 

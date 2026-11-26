@@ -12,6 +12,7 @@ import {
   laborCap,
   laborOutputPreview,
   monumentEffectMultiplier,
+  nextRitualPeak,
   resourceCaps,
   ritualBaseEfficiency,
   ritualEfficiency,
@@ -37,6 +38,7 @@ function completeSanLorenzo(state: GameState): GameState {
       sanLorenzoTerrace: 1,
       sanLorenzoDrainage: 1,
       sanLorenzoHearth: 1,
+      monument: 1,
     },
   }
 }
@@ -291,11 +293,18 @@ describe('ritual efficiency and disasters', () => {
     expect(ritualEfficiency(state)).toBeCloseTo(0.7 + 0.05 + 0.2, 5)
   })
 
-  it('always forecasts two turns', () => {
+  it('always forecasts three turns', () => {
     const state = createInitialState()
-    expect(ritualForecast(state)).toHaveLength(2)
+    expect(ritualForecast(state)).toHaveLength(3)
     state.techs = ['calendarSeed']
-    expect(ritualForecast(state)).toHaveLength(2)
+    expect(ritualForecast(state)).toHaveLength(3)
+  })
+
+  it('finds the next ritual peak across the whole era', () => {
+    const state = createInitialState()
+    expect(nextRitualPeak(state, 1)).toBe(3)
+    expect(nextRitualPeak(state, 3)).toBe(12)
+    expect(nextRitualPeak(state, 12)).toBeNull()
   })
 
   it('expires temporary E bonuses in the forecast', () => {
@@ -335,16 +344,18 @@ describe('main chain quality and requirements', () => {
     state.flags.noFoodShortageStreak = 2
     expect(triggerForMainNode(state, 'surplus')).toBe(true)
     state.resources.knowledge = 8
-    expect(triggerForMainNode(state, 'jaguarArt')).toBe(true)
-
-    state.buildings.monument = 1
     expect(triggerForMainNode(state, 'termination')).toBe(false)
-    state.mainChain.completed = ['settlement', 'jaguarArt']
+    state.mainChain.completed = ['settlement', 'sanLorenzo']
     expect(triggerForMainNode(state, 'termination')).toBe(true)
 
     state.favor = 40
     expect(triggerForMainNode(state, 'laVenta')).toBe(false)
-    state.mainChain.completed = ['settlement', 'sanLorenzo', 'jaguarArt', 'termination']
+    state.mainChain.completed = ['settlement', 'sanLorenzo', 'termination']
+    expect(triggerForMainNode(state, 'laVenta')).toBe(false)
+    state.buildings.laVentaPyramid = 1
+    expect(triggerForMainNode(state, 'laVenta')).toBe(true)
+
+    state.favor = 0
     expect(triggerForMainNode(state, 'laVenta')).toBe(true)
 
     state.resources.materials = 6
@@ -372,12 +383,11 @@ describe('main chain quality and requirements', () => {
     state.flags.noFoodShortageStreak = 2
     state.resources.knowledge = 8
 
-    expect(availableMainNodes(state)).toEqual(['surplus', 'sanLorenzo', 'jaguarArt'])
-    expect(mainNodesReady(state)).toEqual(['surplus', 'sanLorenzo', 'jaguarArt'])
+    expect(availableMainNodes(state)).toEqual(['surplus', 'sanLorenzo'])
+    expect(mainNodesReady(state)).toEqual(['surplus', 'sanLorenzo'])
     expect(mainNodeStatus(state, 'termination')).toBe('locked')
 
-    state.buildings.monument = 1
-    state.mainChain.completed = ['settlement', 'jaguarArt']
+    state.mainChain.completed = ['settlement', 'sanLorenzo']
     expect(mainNodeStatus(state, 'termination')).toBe('ready')
     expect(mainNodesReady(state)).toContain('termination')
   })
@@ -410,14 +420,11 @@ describe('main chain quality and requirements', () => {
     const state = createInitialState()
     state.favor = 40
     state.mainChain.completed = ['sanLorenzo']
-    state.mainChain.choices = {
-      jaguarArt: 'A',
-      termination: 'B',
-    }
-    expect(completionQuality(state)).toBe(0.8)
+    state.mainChain.choices = { termination: 'B' }
+    expect(completionQuality(state)).toBe(0.75)
     expect(mainNodePoints(state, 'laVenta')).toBe(8)
     state.mainChain.choices.termination = 'C'
-    expect(completionQuality(state)).toBeCloseTo(0.6, 5)
+    expect(completionQuality(state)).toBeCloseTo(0.55, 5)
     expect(mainNodePoints(state, 'laVenta')).toBe(6)
   })
 })

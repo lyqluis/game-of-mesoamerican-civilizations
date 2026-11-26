@@ -1,4 +1,5 @@
 import type {
+  DailyEventId,
   EventId,
   EventKind,
   EventLogStatus,
@@ -47,12 +48,20 @@ export interface EventDefinition {
   label: string
   priority?: number
   canDefer: boolean
+  repeatable?: boolean
   guidance?: boolean
   when?: (state: GameState) => boolean
   story?: StorySlide[]
   history?: EventHistoryNote
   choices: (state: GameState) => EventChoiceDefinition[]
   defer?: (state: GameState) => EventResolution
+}
+
+export interface DailyEventDefinition extends EventDefinition {
+  id: DailyEventId
+  kind: 'daily'
+  weight: number
+  repeatable: true
 }
 
 export interface MainTaskDefinition extends EventDefinition {

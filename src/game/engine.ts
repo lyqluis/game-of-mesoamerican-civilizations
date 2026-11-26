@@ -1,12 +1,19 @@
 import { BUILDINGS, BUILD_QUEUE_CAPACITY, costsForLevel } from './buildings'
 import {
   CARRY_FORESHADOW_AT,
-  CHALLENGES,
   CIVILIZATION_TARGET,
+  KNOWLEDGE_FIRST_TARGET,
   MONUMENTS,
-  STRUCTURAL_UPGRADES,
   TOTAL_TURNS,
 } from './constants'
+import {
+  awardChallenge,
+  challengeById,
+  challengeReportEntries,
+  evaluateStructuralChallenges,
+  evaluateTurnChallenges,
+  isHighRitualTurn,
+} from './challenges'
 import {
   addResources,
   canAfford,
@@ -33,10 +40,10 @@ import {
 import { TECHS, techRequirementLabel, techRequirementMet } from './techs'
 import {
   MAIN_TASKS,
-  addChallenge,
   drawFavorEvent,
   mainNodeTitle,
   maybeOpenMayaGate,
+  maybeQueueDailyEvent,
   missingMainPrerequisites,
   monumentMaterialsDiscount,
   monumentToolsDiscount,
@@ -48,7 +55,6 @@ import {
 import type {
   BuildId,
   BuildOrder,
-  CivReportEntry,
   GameState,
   LaborKey,
   MonumentRoute,
@@ -197,8 +203,8 @@ export function buyTech(state: GameState, id: TechId): GameState {
     },
     techs: [...state.techs, id],
   }
-  if (id === 'calendarSeed' && state.knowledgeEarned >= 10) {
-    next = addChallenge(next, 'knowledgeFirst')
+  if (id === 'calendarSeed' && state.knowledgeEarned >= KNOWLEDGE_FIRST_TARGET) {
+    next = awardChallenge(next, 'knowledgeFirst').state
   }
   if (id === 'cornDomestication') {
     const caps = resourceCaps(next)
@@ -310,24 +316,6 @@ export function previewTurn(state: GameState): TurnPreview {
   }
 }
 
-function structuralUpgradeCandidates(
-  state: GameState,
-  production: ReturnType<typeof computeProduction>,
-): { id: (typeof STRUCTURAL_UPGRADES)[number]['id']; points: number }[] {
-  const results: { id: (typeof STRUCTURAL_UPGRADES)[number]['id']; points: number }[] = []
-  for (const upgrade of STRUCTURAL_UPGRADES) {
-    if (state.structuralUpgrades.includes(upgrade.id)) continue
-    const met =
-      upgrade.id === 'populationChain'
-        ? state.buildings.housing >= 1 && state.population >= 12
-        : upgrade.id === 'agricultureChain'
-          ? state.buildings.farmland >= 1 && production.corn >= 8
-          : state.labor.workshop >= 1 && state.resources.tools >= 3
-    if (met) results.push({ id: upgrade.id, points: upgrade.points })
-  }
-  return results
-}
-
 function tickTempEffects(state: GameState): GameState {
   const effects = state.tempEffects
   return {
@@ -358,6 +346,7 @@ function tickTempEffects(state: GameState): GameState {
 export function settleTurn(
   state: GameState,
   rng: () => number = Math.random,
+  dailyRng: () => number = rng,
 ): { state: GameState; report: TurnReport } {
   if (state.status !== 'playing') throw new Error('当前时代已结束')
   if (state.currentEvent) throw new Error('请先处理当前事件')
@@ -387,6 +376,7 @@ export function settleTurn(
   const knowledgeGained = Math.max(0, resources.knowledge - state.resources.knowledge)
 
   const sacrifice = computeSacrifice(state, production)
+  const ritualHigh = isHighRitualTurn(state, turn)
   resources.corn = Math.max(0, resources.corn - sacrifice.corn)
   resources.materials = Math.max(0, resources.materials - sacrifice.materials)
   resources.tools = Math.max(0, resources.tools - sacrifice.tools)
@@ -423,7 +413,6 @@ export function settleTurn(
     builds: [],
     completedBuilds: [],
     events: state.eventLog.filter((entry) => entry.turn === turn),
-    structuralUpgrades: [],
     challenges: [],
     civilizationDelta: 0,
     civilizationAfter: next.civilization,
@@ -468,7 +457,7 @@ export function settleTurn(
         notes.push('陶窑落成：工具产出提高，但仍受工具加成上限约束。')
       }
       if (order.id === 'sanLorenzoHearth') {
-        notes.push('圣洛伦佐建筑群建成，祭坛 I 生效。')
+        notes.push('圣洛伦佐第三段完成，祭坛 I 生效。')
       }
       if (order.id === 'monument') {
         next = { ...next, pendingMonument: true }
@@ -513,25 +502,9 @@ export function settleTurn(
     notes.push('连续食物缺口，人口 -1。')
   }
 
-  const upgrades = structuralUpgradeCandidates(next, production)
-  for (const upgrade of upgrades) {
-    const def = STRUCTURAL_UPGRADES.find((item) => item.id === upgrade.id)
-    if (!def) continue
-    next = {
-      ...next,
-      structuralUpgrades: [...next.structuralUpgrades, upgrade.id],
-      civilization: next.civilization + upgrade.points,
-    }
-    const entry: CivReportEntry = {
-      label: def.name,
-      points: upgrade.points,
-      detail: def.requirement,
-    }
-    report.structuralUpgrades.push(entry)
-  }
+  const structural = evaluateStructuralChallenges(next, production)
+  next = structural.state
   next = maybeOpenMayaGate(next)
-
-  const highSacrificeReady = sacrifice.value > 0 && ritualEfficiency(state, turn) >= 1.2
 
   if (!next.flags.carryForeshadowed && next.knowledgeEarned >= CARRY_FORESHADOW_AT) {
     next = { ...next, flags: { ...next.flags, carryForeshadowed: true } }
@@ -545,21 +518,29 @@ export function settleTurn(
   if (drawn.entry) {
     report.favorEvent = drawn.entry
   }
-  if (highSacrificeReady && next.omenCount >= 1) {
-    next = addChallenge(next, 'highSacrifice')
-    next = maybeOpenMayaGate(next)
-    notes.push('完成高 E 献祭挑战，将在主线完成时结算。')
+
+  const turnChallenges = evaluateTurnChallenges(next, {
+    sacrificed: sacrifice.value > 0,
+    ritualHigh,
+  })
+  next = turnChallenges.state
+  next = maybeOpenMayaGate(next)
+
+  report.challenges = [
+    ...challengeReportEntries(next, structural.awarded),
+    ...challengeReportEntries(next, turnChallenges.awarded),
+  ]
+  for (const id of [...structural.awarded, ...turnChallenges.awarded]) {
+    const def = challengeById(id)
+    notes.push(`挑战目标达成：${def?.name ?? id} +${def?.points ?? 0} 文明点`)
   }
+
   report.favorDelta = favor - state.favor
   report.favorAfter = favor
   report.favorBand = favorBand(favor)
   report.civilizationDelta = next.civilization - state.turnStartCivilization
   report.civilizationAfter = next.civilization
   report.populationDelta = next.population - state.population
-  report.challenges = next.challenges.map((id) => {
-    const def = CHALLENGES.find((item) => item.id === id)
-    return { label: def?.name ?? id, points: def?.points ?? 0, detail: def?.requirement }
-  })
   report.notes = notes
 
   const mainComplete = next.mainChain.completed.includes('firstDate')
@@ -589,6 +570,7 @@ export function settleTurn(
       turnStartCivilization: next.civilization,
     }
     next = queueScheduledEvents(next)
+    next = maybeQueueDailyEvent(next, dailyRng)
     next = queueGuidanceEvents(next)
     next = selectNextEvent(next)
   }
@@ -635,6 +617,7 @@ export {
   enterMayaFromRecord,
   getEventChoices,
   maybeOpenMayaGate,
+  maybeQueueDailyEvent,
   queueEvent,
   queueScheduledEvents,
   reopenDeferredEvent,

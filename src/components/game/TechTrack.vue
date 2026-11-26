@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CARRY_FORESHADOW_AT } from '@/game/constants'
+import { CARRY_FORESHADOW_AT, KNOWLEDGE_FIRST_TARGET } from '@/game/constants'
 import { TECHS, TECH_ORDER } from '@/game/techs'
 import type { GameState, TechId } from '@/game/types'
 
@@ -28,6 +28,12 @@ const nodes = computed(() =>
 const foreshadow = computed(
   () => props.state.flags.carryForeshadowed || props.state.knowledgeEarned >= CARRY_FORESHADOW_AT,
 )
+const prophet = computed(() => props.state.challenges.includes('knowledgeFirst'))
+const knowledgeLine = computed(() => {
+  const earned = Math.floor(props.state.knowledgeEarned)
+  if (prophet.value) return `累计知识 ${earned} · 先知已达成`
+  return `累计知识 ${earned} / ${KNOWLEDGE_FIRST_TARGET}（先知）`
+})
 </script>
 
 <template>
@@ -37,7 +43,7 @@ const foreshadow = computed(
       <span class="pill">知识 {{ Math.floor(state.resources.knowledge) }} / 40</span>
     </div>
     <p class="tiny muted hint">
-      累计知识 {{ Math.floor(state.knowledgeEarned) }} ·
+      {{ knowledgeLine }} ·
       非线性科技树：满足前置即可购买任意分支，不必按顺序。科技即时购买，不占建造队列，不直接给文明点。
     </p>
 

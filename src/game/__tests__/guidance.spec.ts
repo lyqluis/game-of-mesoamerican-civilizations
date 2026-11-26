@@ -29,6 +29,7 @@ describe('guidance events', () => {
     const queued = queueGuidanceEvents(state)
     const ids = queued.pendingEvents.map((event) => event.id)
     expect(ids).toContain('workerArrangement')
+    expect(ids).toContain('favorIntro')
     expect(ids).toContain('foodCrisis')
   })
 
@@ -36,10 +37,14 @@ describe('guidance events', () => {
     const queued = selectNextEvent(queueGuidanceEvents(stateAtTurn(1)))
     expect(queued.currentEvent?.id).toBe('workerArrangement')
 
-    const resolved = chooseEvent(queued, 0)
+    const favor = chooseEvent(queued, 0)
+    expect(favor.currentEvent?.id).toBe('favorIntro')
+
+    const resolved = chooseEvent(favor, 0)
     expect(resolved.currentEvent?.id).toBe('foodCrisis')
     expect(resolved.eventLog).toHaveLength(0)
     expect(resolved.resolvedEvents).toContain('workerArrangement')
+    expect(resolved.resolvedEvents).toContain('favorIntro')
   })
 
   it('does not queue the same guidance twice', () => {
@@ -78,40 +83,46 @@ describe('guidance events', () => {
     expect(first.currentEvent?.id).toBe('workerArrangement')
 
     const second = chooseEvent(first, 0)
-    expect(second.currentEvent?.id).toBe('foodCrisis')
+    expect(second.currentEvent?.id).toBe('favorIntro')
 
     const third = chooseEvent(second, 0)
-    expect(third.currentEvent?.id).toBe('housingFull')
+    expect(third.currentEvent?.id).toBe('foodCrisis')
+
+    const fourth = chooseEvent(third, 0)
+    expect(fourth.currentEvent?.id).toBe('housingFull')
   })
 
-  it('queues node-specific and technology guidance', () => {
-    const start = stateAtTurn(1)
-    expect(queueGuidanceEvents(start).pendingEvents.map((event) => event.id)).toContain(
-      'settlementMissing',
-    )
-
-    const corn = stateAtTurn(2)
-    corn.resources = { ...corn.resources, knowledge: 1 }
-    expect(queueGuidanceEvents(corn).pendingEvents.map((event) => event.id)).toContain(
-      'cornDomesticationReady',
-    )
-
+  it('queues node-specific guidance', () => {
     const date = stateAtTurn(15)
     date.mainChain = {
       ...date.mainChain,
       step: 7,
-      completed: [
-        'settlement',
-        'sanLorenzo',
-        'surplus',
-        'jaguarArt',
-        'termination',
-        'laVenta',
-        'theater',
-      ],
+      completed: ['settlement', 'sanLorenzo', 'surplus', 'termination', 'laVenta', 'theater'],
     }
     expect(queueGuidanceEvents(date).pendingEvents.map((event) => event.id)).toContain(
       'firstDateMissing',
+    )
+  })
+
+  it('queues laVentaMissing when the pyramid is missing even at high favor', () => {
+    const state = stateAtTurn(10)
+    state.favor = 60
+    state.mainChain = {
+      ...state.mainChain,
+      step: 4,
+      completed: ['settlement', 'sanLorenzo', 'termination'],
+    }
+
+    expect(queueGuidanceEvents(state).pendingEvents.map((event) => event.id)).toContain(
+      'laVentaMissing',
+    )
+
+    const built: GameState = {
+      ...state,
+      buildings: { ...state.buildings, laVentaPyramid: 1 },
+    }
+    expect(queueGuidanceEvents(built).pendingEvents.map((event) => event.id)).not.toContain(
+      'laVentaMissing',
     )
   })
 

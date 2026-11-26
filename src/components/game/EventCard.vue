@@ -1,12 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { CHALLENGES, CIVILIZATION_TARGET, MONUMENTS, STRUCTURAL_UPGRADES } from '@/game/constants'
+import { CIVILIZATION_TARGET, MONUMENTS } from '@/game/constants'
+import { challengeStatus } from '@/game/challenges'
 import { MAIN_NODES, eventDefinition, mainNodeStatus, mainNodeTitle } from '@/game/events'
+import { computeProduction } from '@/game/formulas'
 import type { EventId, GameState, MainNodeId } from '@/game/types'
 import TurnHistory from './TurnHistory.vue'
 
 const props = defineProps<{ state: GameState }>()
 defineEmits<{ enterMaya: []; reopenEvent: [id: EventId] }>()
+
+const challengeList = computed(() => challengeStatus(props.state, computeProduction(props.state)))
 
 const progress = computed(() =>
   Math.min(100, (props.state.civilization / CIVILIZATION_TARGET) * 100),
@@ -58,7 +62,7 @@ function prerequisiteLabel(id: MainNodeId): string {
       <div class="fill" :style="{ width: `${progress}%` }" />
     </div>
     <p v-if="mainComplete && remaining > 0" class="tiny note">
-      主线已完成，还需 {{ remaining }} 文明点。继续推进结构升级或完成挑战目标。
+      主线已完成，还需 {{ remaining }} 文明点。继续完成挑战目标补点。
     </p>
     <p v-else-if="!mainComplete" class="tiny muted note">
       当前可推进：
@@ -152,30 +156,20 @@ function prerequisiteLabel(id: MainNodeId): string {
     </div>
 
     <div class="block">
-      <h3>文明点来源</h3>
+      <h3>挑战目标</h3>
       <div class="source-list">
         <div
-          v-for="upgrade in STRUCTURAL_UPGRADES"
-          :key="upgrade.id"
-          class="source"
-          :class="{ done: state.structuralUpgrades.includes(upgrade.id) }"
-        >
-          <span class="source-name">{{ upgrade.name }}</span>
-          <span class="tiny muted">{{ upgrade.requirement }}</span>
-          <strong class="tiny">+{{ upgrade.points }}</strong>
-        </div>
-        <div
-          v-for="challenge in CHALLENGES"
+          v-for="challenge in challengeList"
           :key="challenge.id"
           class="source"
-          :class="{ done: state.challenges.includes(challenge.id) }"
+          :class="{ done: challenge.done }"
         >
           <span class="source-name">{{ challenge.name }}</span>
-          <span class="tiny muted">{{ challenge.requirement }}</span>
+          <span class="tiny muted">{{ challenge.progress }}</span>
           <strong class="tiny">+{{ challenge.points }}</strong>
         </div>
         <p class="tiny muted source-note">
-          科技、支线、献祭与历法节点不直接给文明点。挑战目标在主线完成后结算。
+          达成即结算，每条只给一次；主线、科技、献祭与神恩事件本身不直接给文明点。
         </p>
       </div>
     </div>

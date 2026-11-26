@@ -88,7 +88,7 @@ describe('EventCard', () => {
     const text = wrapper.text()
 
     expect(text).toContain('当前可推进')
-    expect(text).toContain('前置：林中之眼 / 豹人坐像')
+    expect(text).toContain('前置：圣洛伦佐')
   })
 
   it('shows deferred events with a reopen action', async () => {

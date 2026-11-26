@@ -58,8 +58,7 @@ function makeReport(overrides: Partial<TurnReportData> = {}): TurnReportData {
         civilizationDelta: 1,
       },
     ],
-    structuralUpgrades: [{ label: '人口链', points: 2 }],
-    challenges: [{ label: '高献祭', points: 3, detail: '完成' }],
+    challenges: [{ label: '人口链打通', points: 3, detail: '住房 I 完成且人口 ≥ 12' }],
     civilizationDelta: 5,
     civilizationAfter: 10,
     knowledgeGained: 1,
@@ -97,7 +96,6 @@ describe('TurnReport', () => {
     expect(wrapper.text()).toContain('神恩事件')
     expect(wrapper.text()).toContain(favorEventDescription('G1'))
     expect(wrapper.text()).toContain('建造')
-    expect(wrapper.text()).toContain('结构升级')
     expect(wrapper.text()).toContain('挑战目标')
     expect(wrapper.text()).toContain('本回合事件')
     expect(wrapper.text()).toContain('当前文明点')

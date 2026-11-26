@@ -5,11 +5,10 @@ import type {
   LaborKey,
   MonumentRoute,
   ResourceKey,
-  StructuralUpgradeId,
 } from './types'
 
-export const SAVE_VERSION = 6
-export const SAVE_KEY = 'mesoamerica.olmec.save.v6'
+export const SAVE_VERSION = 8
+export const SAVE_KEY = 'mesoamerica.olmec.save.v8'
 export const TOTAL_TURNS = 20
 export const CIVILIZATION_TARGET = 30
 export const CARRY_FORESHADOW_AT = 20
@@ -130,61 +129,75 @@ export const MONUMENTS: Record<MonumentRoute, MonumentDefinition> = {
   },
 }
 
-export interface StructuralUpgradeDefinition {
-  id: StructuralUpgradeId
+export interface ChallengeDefinition {
+  id: ChallengeId
   name: string
   requirement: string
   points: number
+  kind: 'structural' | 'challenge' | 'bonus'
 }
 
-export const STRUCTURAL_UPGRADES: StructuralUpgradeDefinition[] = [
+export const CHALLENGES: ChallengeDefinition[] = [
   {
     id: 'populationChain',
     name: '人口链打通',
     requirement: '住房 I 完成且人口 ≥ 12',
     points: 3,
+    kind: 'structural',
   },
   {
     id: 'agricultureChain',
     name: '农业效率链打通',
     requirement: '农田 I 完成且玉米产出 ≥ 8/回合',
     points: 3,
+    kind: 'structural',
   },
   {
     id: 'toolChain',
     name: '工具链突破',
     requirement: '工具作坊运行且工具库存 ≥ 3',
     points: 3,
-  },
-]
-
-export interface ChallengeDefinition {
-  id: ChallengeId
-  name: string
-  requirement: string
-  points: number
-}
-
-export const CHALLENGES: ChallengeDefinition[] = [
-  {
-    id: 'highSacrifice',
-    name: '高 E 献祭',
-    requirement: '在 E ≥ 1.2 的回合完成献祭且触发一次吉兆',
-    points: 2,
+    kind: 'structural',
   },
   {
     id: 'reserveDepth',
-    name: '储备深度',
-    requirement: '主线完成时玉米 ≥ 20 且建材 ≥ 15',
+    name: '丰仓',
+    requirement: '连续 2 个回合结束时玉米 ≥ 20 且建材 ≥ 15',
     points: 2,
+    kind: 'challenge',
   },
   {
     id: 'knowledgeFirst',
-    name: '知识先行',
-    requirement: '购买历法雏形前累计知识 ≥ 10',
+    name: '先知',
+    requirement: '购买「历法雏形」前累计知识 ≥ 12',
     points: 2,
+    kind: 'challenge',
+  },
+  {
+    id: 'highSacrifice',
+    name: '吉期之祭',
+    requirement: '在祭期「吉期」的回合完成一次献祭，并曾见过一次吉兆',
+    points: 2,
+    kind: 'challenge',
+  },
+  {
+    id: 'silentMonth',
+    name: '缄默之月',
+    requirement: '连续 3 回合完全不献祭，期间无灾害，结束时神恩 ≥ 35',
+    points: 3,
+    kind: 'bonus',
   },
 ]
+
+export const CHALLENGE_POINTS_TOTAL = CHALLENGES.reduce((sum, item) => sum + item.points, 0)
+
+export const RESERVE_CORN = 20
+export const RESERVE_MATERIALS = 15
+export const RESERVE_STREAK = 2
+export const KNOWLEDGE_FIRST_TARGET = 12
+export const SILENCE_TURNS = 3
+export const SILENCE_FAVOR_FLOOR = 35
+export const HIGH_RITUAL_THRESHOLD = 1.2
 
 export interface DisasterDefinition {
   id: DisasterId

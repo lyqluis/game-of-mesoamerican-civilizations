@@ -83,8 +83,8 @@ describe('dev commands', () => {
     const completed = applyDevCommand(state, 'completeMainChain')
 
     expect(unlocked.techs).toEqual(TECH_ORDER)
-    expect(completed.mainChain.completed).toHaveLength(8)
-    expect(completed.mainChain.step).toBe(8)
+    expect(completed.mainChain.completed).toHaveLength(7)
+    expect(completed.mainChain.step).toBe(7)
     expect(completed.civilization).toBeGreaterThan(state.civilization)
   })
 

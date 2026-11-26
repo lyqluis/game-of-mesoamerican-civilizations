@@ -4,7 +4,7 @@ import { SAVE_KEY } from '@/game/constants'
 import { useGameStore } from '../game'
 
 function acknowledgeGuidance(store: ReturnType<typeof useGameStore>) {
-  while (store.currentEvent?.kind === 'guidance') {
+  while (store.currentEvent?.kind === 'guidance' || store.currentEvent?.kind === 'daily') {
     store.pickEvent(0)
   }
 }
@@ -112,6 +112,9 @@ describe('game store', () => {
     expect(store.currentEvent?.id).toBe('workerArrangement')
 
     store.pickEvent(0)
+    expect(store.currentEvent?.id).toBe('favorIntro')
+
+    store.pickEvent(0)
     expect(store.currentEvent?.id).toBe('foodCrisis')
   })
 
@@ -122,6 +125,9 @@ describe('game store', () => {
     store.endTurn()
 
     expect(store.lastReport).not.toBeNull()
+    while (store.currentEvent?.kind === 'daily') {
+      store.pickEvent(0)
+    }
     const guidanceId = store.currentEvent?.id
     expect(store.currentEvent?.kind).toBe('guidance')
 
@@ -161,6 +167,30 @@ describe('game store', () => {
     expect(store.lastReport).toBeNull()
     expect(store.hasSave).toBe(false)
     expect(store.state.currentEvent?.id).toBe('arrival')
+  })
+
+  it('queues node3 after the monument route is chosen', () => {
+    const store = useGameStore()
+    store.pickEvent(0)
+    acknowledgeGuidance(store)
+    store.state.turn = 9
+    store.state.mainChain.completed = ['settlement']
+    store.state.buildings = {
+      ...store.state.buildings,
+      sanLorenzoTerrace: 1,
+      sanLorenzoDrainage: 1,
+      sanLorenzoHearth: 1,
+      monument: 1,
+    }
+    store.state.pendingMonument = true
+    store.state.currentEvent = null
+    store.state.pendingEvents = []
+
+    store.pickMonument('ruler')
+
+    expect(store.state.pendingMonument).toBe(false)
+    expect(store.currentEvent?.id).toBe('sanLorenzo')
+    expect(store.state.monumentRoute).toBe('ruler')
   })
 
   it('blocks building while a monument route is pending', () => {

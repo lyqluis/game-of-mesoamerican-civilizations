@@ -150,7 +150,7 @@ describe('favor event pool', () => {
 
   it('counts a premonition toward the bad streak', () => {
     const state = stateWithFavor(40)
-    const rolls = [0.7, 0]
+    const rolls = [0.5, 0]
     const { state: next, entry } = drawFavorEvent(state, () => rolls.shift() ?? 0)
     expect(entry?.kind).toBe('premonition')
     expect(next.favorEvents.badStreak).toBe(1)
@@ -168,7 +168,7 @@ describe('favor event pool', () => {
   it('keeps a drawn O1 canceled when sacrifice is high enough', () => {
     const state = stateWithFavor(40)
     state.sacrificeRatio = 0.4
-    const rolls = [0.7, 0]
+    const rolls = [0.5, 0]
     const { state: next, entry } = drawFavorEvent(state, () => rolls.shift() ?? 0)
     expect(entry?.eventId).toBe('O1')
     expect(next.favorEvents.premonitionTurns).toBe(0)
@@ -224,9 +224,9 @@ describe('favor event pool', () => {
       if (negative(dangerKind)) dangerNegative += 1
     }
 
-    expect(safeNegative / runs).toBeCloseTo(0.1, 1)
-    expect(warnNegative / runs).toBeCloseTo(0.35, 1)
+    expect(safeNegative / runs).toBeCloseTo(0.3, 1)
+    expect(warnNegative / runs).toBeCloseTo(0.55, 1)
     expect(dangerDisaster / runs).toBeCloseTo(0.12, 1)
-    expect(dangerNegative / runs).toBeCloseTo(0.648, 1)
+    expect(dangerNegative / runs).toBeCloseTo(0.78, 1)
   })
 })

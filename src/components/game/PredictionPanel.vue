@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RITUAL_BAND_LABELS, ritualBand } from '@/game/formulas'
 import type { TurnPreview } from '@/game/types'
 
 const props = defineProps<{
@@ -7,9 +8,7 @@ const props = defineProps<{
 }>()
 
 function eLabel(value: number): string {
-  if (value >= 1.2) return '高'
-  if (value >= 1) return '普通'
-  return '低'
+  return RITUAL_BAND_LABELS[ritualBand(value)]
 }
 
 const stateTurn = computed(() => props.preview.ritualForecast[0]?.turn ?? 1)
@@ -30,15 +29,19 @@ const statuses = computed(() => [
     </div>
 
     <div class="forecast">
-      <span class="tiny muted">历法效率</span>
+      <span class="tiny muted">祭期</span>
       <span
         v-for="entry in preview.ritualForecast"
         :key="entry.turn"
         class="e-chip tiny"
-        :class="{ current: entry.turn === stateTurn }"
+        :class="{
+          current: entry.turn === stateTurn,
+          high: ritualBand(entry.efficiency) === 'high',
+        }"
       >
         {{ entry.turn === stateTurn ? '本回合' : `+${entry.turn - stateTurn} 回合` }}
         · {{ eLabel(entry.efficiency) }}
+        <template v-if="ritualBand(entry.efficiency) === 'high'"> ★</template>
       </span>
       <span v-if="!preview.ritualForecast.length" class="tiny muted">未知</span>
     </div>
@@ -85,6 +88,17 @@ const statuses = computed(() => [
 
 .e-chip.current {
   background: var(--jade-700);
+  color: #fff;
+}
+
+.e-chip.high {
+  background: var(--gold-soft);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.e-chip.current.high {
+  background: var(--gold);
   color: #fff;
 }
 

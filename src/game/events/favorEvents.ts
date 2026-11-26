@@ -1,4 +1,4 @@
-import { BUILDINGS, isSanLorenzoBuilt } from '../buildings'
+import { BUILDINGS, isSanLorenzoCoreBuilt } from '../buildings'
 import { DISASTERS, FAVOR_BANDS } from '../constants'
 import { clamp, clampFavor, favorBand, resourceCaps } from '../formulas'
 import type {
@@ -30,9 +30,9 @@ export interface WeightSet {
 type ProductionModifierInput = Partial<Record<'farm' | 'materials' | 'knowledge', number>>
 
 export const FAVOR_BASE_WEIGHTS: Record<FavorBand, WeightSet> = {
-  safe: { omen: 60, neutral: 30, premonition: 0, bad: 10 },
-  warn: { omen: 35, neutral: 30, premonition: 20, bad: 15 },
-  danger: { omen: 15, neutral: 25, premonition: 30, bad: 30 },
+  safe: { omen: 45, neutral: 25, premonition: 0, bad: 30 },
+  warn: { omen: 25, neutral: 20, premonition: 15, bad: 40 },
+  danger: { omen: 10, neutral: 15, premonition: 25, bad: 50 },
 }
 
 const KIND_LABELS: Record<FavorEventKind, string> = {
@@ -564,7 +564,7 @@ const definitions: FavorEventDefinition[] = [
     kind: 'disaster',
     bands: ['danger'],
     description: '祭坛在震动中倾覆，萨满说这是极重的凶兆。',
-    available: (state) => isSanLorenzoBuilt(state.buildings),
+    available: (state) => isSanLorenzoCoreBuilt(state.buildings),
     apply: (state) =>
       disasterEvent(
         {

@@ -1,8 +1,10 @@
-import { SAVE_KEY, SAVE_VERSION } from './constants'
+import { CHALLENGES, SAVE_KEY, SAVE_VERSION } from './constants'
 import { createInitialState } from './initialState'
 import { TECH_ORDER } from './techs'
 import type {
   BuildingLevels,
+  ChallengeId,
+  ChallengeProgress,
   EventKind,
   EventLogEntry,
   EventTriggerType,
@@ -23,6 +25,8 @@ function triggerTypeForKind(kind: EventKind): EventTriggerType {
       return 'tech'
     case 'build':
       return 'build'
+    case 'daily':
+      return 'daily'
     case 'preview':
       return 'preview'
     case 'gate':
@@ -65,6 +69,7 @@ function normalizeBuildings(buildings: unknown): BuildingLevels {
     sanLorenzoHearth: raw.sanLorenzoHearth ?? base.sanLorenzoHearth,
     priestHouse: raw.priestHouse ?? base.priestHouse,
     monument: raw.monument ?? base.monument,
+    laVentaPyramid: raw.laVentaPyramid ?? base.laVentaPyramid,
     kiln: raw.kiln ?? base.kiln,
   }
 }
@@ -113,6 +118,27 @@ function normalizeToolFraction(value: unknown): number {
   return Math.min(0.999, Math.max(0, value))
 }
 
+function normalizeChallenges(raw: unknown): ChallengeId[] {
+  if (!Array.isArray(raw)) return []
+  const known = new Set(CHALLENGES.map((item) => item.id))
+  return raw.filter(
+    (id): id is ChallengeId => typeof id === 'string' && known.has(id as ChallengeId),
+  )
+}
+
+function normalizeChallengeProgress(raw: unknown): ChallengeProgress {
+  const base = createInitialState().challengeProgress
+  if (!raw || typeof raw !== 'object') return base
+  const value = raw as Partial<ChallengeProgress>
+  const streak = (input: unknown) =>
+    typeof input === 'number' && Number.isFinite(input) ? Math.max(0, Math.floor(input)) : 0
+  return {
+    reserveStreak: streak(value.reserveStreak),
+    silenceStreak: streak(value.silenceStreak),
+    silenceDisasters: streak(value.silenceDisasters),
+  }
+}
+
 export function serialize(state: GameState): string {
   return JSON.stringify(state)
 }
@@ -146,13 +172,8 @@ export function deserialize(raw: string): GameState | null {
       resolvedEvents: Array.isArray(parsed.resolvedEvents) ? parsed.resolvedEvents : [],
       eventLog: normalizeEventLog(parsed.eventLog),
       turnReports: Array.isArray(parsed.turnReports) ? parsed.turnReports : [],
-      structuralUpgrades: Array.isArray(parsed.structuralUpgrades) ? parsed.structuralUpgrades : [],
-      challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
-      awardedChallenges: Array.isArray(parsed.awardedChallenges)
-        ? parsed.awardedChallenges
-        : parsed.challengePointsAwarded && Array.isArray(parsed.challenges)
-          ? parsed.challenges
-          : [],
+      challenges: normalizeChallenges(parsed.challenges),
+      challengeProgress: normalizeChallengeProgress(parsed.challengeProgress),
     }
   } catch {
     return null

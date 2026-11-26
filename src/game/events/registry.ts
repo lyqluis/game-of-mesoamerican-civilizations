@@ -4,6 +4,7 @@ import { ARRIVAL_EVENT } from './definitions/opening'
 import { MAIN_TASKS } from './definitions/mainTasks'
 import { TECH_EVENTS } from './definitions/tech'
 import { BUILD_EVENTS } from './definitions/build'
+import { DAILY_EVENTS } from './definitions/daily'
 import { GATE_EVENTS } from './definitions/gate'
 import { PREVIEW_EVENTS } from './definitions/preview'
 import { GUIDANCE_EVENTS } from './definitions/guidance'
@@ -15,6 +16,7 @@ const KIND_PRIORITY: Record<EventKind, number> = {
   build: 1,
   tech: 2,
   milestone: 3,
+  daily: 4,
   preview: 4,
   guidance: 5,
 }
@@ -25,6 +27,7 @@ const TRIGGER_TYPE_BY_KIND: Record<EventKind, EventTriggerType> = {
   tech: 'tech',
   build: 'build',
   milestone: 'main',
+  daily: 'daily',
   preview: 'preview',
   gate: 'gate',
   guidance: 'guidance',
@@ -35,6 +38,7 @@ export const EVENT_DEFINITIONS: EventDefinition[] = [
   ...MAIN_TASKS,
   ...TECH_EVENTS,
   ...BUILD_EVENTS,
+  ...DAILY_EVENTS,
   ...GATE_EVENTS,
   ...PREVIEW_EVENTS,
   ...GUIDANCE_EVENTS,

@@ -1,4 +1,5 @@
 export type {
+  DailyEventDefinition,
   EventChoiceDefinition,
   EventDefinition,
   EventHistoryNote,
@@ -19,7 +20,9 @@ export {
 } from './registry'
 
 export {
+  DAILY_EVENT_CHANCE,
   maybeOpenMayaGate,
+  maybeQueueDailyEvent,
   queueEvent,
   queueGuidanceEvents,
   queueNewGuidanceEvents,
@@ -41,9 +44,7 @@ export {
   MAIN_NODES,
   MAIN_NODE_ORDER,
   MAIN_TASKS,
-  addChallenge,
   availableMainNodes,
-  awardChallenges,
   completeMainNode,
   completionQuality,
   isMainNodeAvailable,
@@ -70,3 +71,4 @@ export {
 } from './favorEvents'
 
 export { GUIDANCE_EVENTS } from './definitions/guidance'
+export { DAILY_EVENTS } from './definitions/daily'

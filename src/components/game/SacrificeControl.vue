@@ -8,6 +8,9 @@ const props = defineProps<{
   disabled: boolean
   risk: FavorBand
   trend: FavorTrend
+  ritualLabel: string
+  ritualHigh: boolean
+  ritualChallengePending: boolean
 }>()
 
 const emit = defineEmits<{
@@ -41,6 +44,13 @@ function updateFromRetention(event: Event) {
     <p class="tiny muted hint">
       分流本期净产出的玉米、建材与工具，不消耗知识；献祭提升神恩，不直接产生文明点。
     </p>
+    <p v-if="ritualHigh" class="tiny ritual-hint">
+      本回合是祭期<b>吉期</b>，献祭换到的神恩更多。
+      <template v-if="ritualChallengePending">完成一次献祭即可推进挑战目标「吉期之祭」。</template>
+    </p>
+    <p v-else-if="ritualChallengePending" class="tiny muted ritual-hint">
+      本回合祭期为{{ ritualLabel }}，吉期再献祭更划算。
+    </p>
 
     <div class="split-labels">
       <span>发展投入 {{ developmentLevel }}</span>
@@ -71,6 +81,11 @@ function updateFromRetention(event: Event) {
 
 .hint {
   margin: 5px 0 10px;
+}
+
+.ritual-hint {
+  margin: 0 0 10px;
+  color: var(--clay);
 }
 
 .split-labels {

@@ -202,7 +202,8 @@ export const useGameStore = defineStore('game', () => {
 
   function pickMonument(route: MonumentRoute) {
     const previous = state.value
-    state.value = applyGuidance(chooseMonument(previous, route), previous)
+    const next = queueScheduledEvents(chooseMonument(previous, route))
+    state.value = applyGuidance(next, previous)
     persist()
   }
 

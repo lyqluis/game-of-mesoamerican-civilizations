@@ -6,6 +6,7 @@ import {
   SAN_LORENZO_PROJECT,
   SAN_LORENZO_STAGE_IDS,
   costsForLevel,
+  isSanLorenzoCoreBuilt,
   sanLorenzoStagesBuilt,
 } from '@/game/buildings'
 import { RESOURCE_ICONS, RESOURCE_LABELS } from '@/game/constants'
@@ -73,6 +74,7 @@ const entries = computed<CatalogEntry[]>(() => {
 })
 
 const projectBuilt = computed(() => sanLorenzoStagesBuilt(props.buildings))
+const altarActive = computed(() => isSanLorenzoCoreBuilt(props.buildings))
 const projectStages = computed(() => SAN_LORENZO_STAGE_IDS.map(catalogItem))
 
 function stageLabel(stage: CatalogItem): string {
@@ -102,11 +104,7 @@ function costTone(key: ResourceKey, amount: number): string {
               <strong>{{ SAN_LORENZO_PROJECT.name }}</strong>
               <span class="tiny muted">
                 {{ projectBuilt }} / {{ SAN_LORENZO_PROJECT.stageIds.length }} ·
-                {{
-                  projectBuilt === SAN_LORENZO_PROJECT.stageIds.length
-                    ? '祭坛 I 已生效'
-                    : '祭坛 I 未生效'
-                }}
+                {{ altarActive ? '祭坛 I 已生效' : '祭坛 I 未生效' }}
               </span>
             </div>
             <span class="pill gold"
@@ -114,7 +112,10 @@ function costTone(key: ResourceKey, amount: number): string {
             >
           </div>
           <p v-if="projectBuilt === SAN_LORENZO_PROJECT.stageIds.length" class="desc tiny muted">
-            三段完成，祭坛 I 已生效，节点 3 可结算。
+            四段完成，选择巨像路线后节点 3 结算；祭坛 I 已在第三段生效。
+          </p>
+          <p v-else-if="altarActive" class="desc tiny muted">
+            第三段完成，祭坛 I 已生效；继续营建巨石头像。
           </p>
 
           <div class="stages">
